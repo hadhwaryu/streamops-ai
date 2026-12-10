@@ -1,6 +1,29 @@
 # StreamOps AI
 
+**Kafka incident investigation with evidence-grounded AI**
+
+Python · Kafka · SQLite · OpenAI Agents SDK · MCP · Streamlit
+
 An engineering reference for investigating Kafka consumer lag with changing operational evidence. A fictional order processor falls behind after an injected slowdown. Kafka offsets and measured throughput feed a Python materializer that tracks freshness, opens incidents deterministically, and serves the latest context to an OpenAI agent over MCP.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  P["Synthetic order producer"] --> K["Kafka"]
+  K --> C["Order consumer"]
+  K --> M["Telemetry materializer"]
+  C --> M
+  M --> S[("SQLite context")]
+  S --> D["Deterministic incident detection"]
+  D --> I["Investigation queue"]
+  S --> T["Scoped read-only MCP tools"]
+  I --> A["Offline fixture or live agent"]
+  T --> A
+  A --> U["Streamlit dashboard"]
+```
+
+The reference separates measured telemetry and deterministic incident detection from AI interpretation. A report can suggest a cause, but the available evidence does not establish causality by itself.
 
 ## Run locally
 
@@ -32,6 +55,14 @@ make doctor
 ```
 
 The configuration targets the isolated broker on `127.0.0.1:19092`. It disables upstream telemetry. The server and the app both allowlist topic listing, group listing, group description, and group lag. The application excludes message inspection and mutation capabilities.
+
+## Security and operating boundaries
+
+- Default offline mode needs no API key. Live mode sends synthetic evidence to the configured OpenAI API only when explicitly enabled.
+- The dashboard and example Kafka broker are bound to loopback; this is a local demo, not a hardened multi-tenant deployment.
+- MCP tools are scoped to read-only operational evidence. Do not connect the demo to a customer or production broker.
+- Supply credentials through the shell or local environment, never through committed configuration.
+- No automatic remediation or production changes are part of this reference.
 
 ## Verification and evaluation
 
