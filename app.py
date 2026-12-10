@@ -33,9 +33,16 @@ class Runtime:
         self.execution_lock = Lock()
         self.question = QUESTION
         self.progress = deque(maxlen=40)
+        self.tool_activity = deque(maxlen=16)
         self.active_trigger = None
         self.stop = Event()
         Thread(target=self.process_investigations, name="streamops-inference", daemon=True).start()
+
+    def record_event(self, event):
+        if event["kind"] == "tool_result":
+            self.tool_activity.append(event)
+        elif event["kind"] == "model_delta":
+            self.progress.append(event)
 
     def process_investigations(self):
         while not self.stop.wait(.5):
@@ -45,6 +52,7 @@ class Runtime:
                     continue
                 trigger, snapshot = work
                 self.progress.clear()
+                self.tool_activity.clear()
                 self.active_trigger = trigger
                 try:
                     if self.mode == "live AI":
@@ -52,7 +60,7 @@ class Runtime:
                             raise RuntimeError("Live investigation limit reached for this server run")
                         self.live_runs += 1
                         result = asyncio.run(investigate_service(
-                            self.db_path, SERVICE, self.question, self.progress.append, snapshot,
+                            self.db_path, SERVICE, self.question, self.record_event, snapshot,
                         ))
                     else:
                         result = fixture(self.store.query(SERVICE))
@@ -112,6 +120,7 @@ def dashboard():
                 simulation.stop()
                 store.reset()
                 runtime_state.progress.clear()
+                runtime_state.tool_activity.clear()
                 runtime_state.active_trigger = None
             finally:
                 runtime_state.execution_lock.release()
@@ -190,10 +199,10 @@ def show_investigation():
     run = runs[0]
     result = run["result"]
     report = result.get("report") if result else None
-    progress = (list(runtime_state.progress.copy())
-                if runtime_state.active_trigger == run["trigger_id"] else [])
+    is_current_run = runtime_state.active_trigger == run["trigger_id"]
+    progress = runtime_state.progress.copy() if is_current_run else ()
     usage = (result.get("usage") or {}) if result else {}
-    events = usage.get("events") or progress
+    events = usage.get("events") or (runtime_state.tool_activity.copy() if is_current_run else ())
     source = "Anomaly detected" if run["trigger_kind"] == "anomaly" else "Manual request"
     run_time = datetime.fromtimestamp(run["created_at"], timezone.utc).strftime("%H:%M:%S UTC")
 
@@ -201,9 +210,8 @@ def show_investigation():
     with report_panel:
         if result is None:
             seconds = int(max(0, time.time() - run["created_at"]))
-            working = runtime_state.active_trigger == run["trigger_id"]
-            phase = "Writing report" if any(event["kind"] == "model_delta" for event in progress) else "Gathering evidence"
-            st.status(f"{phase if working else 'Queued'} · {seconds}s", state="running", expanded=False)
+            phase = "Writing report" if progress else "Gathering evidence"
+            st.status(f"{phase if is_current_run else 'Queued'} · {seconds}s", state="running", expanded=False)
         elif report is None:
             st.error(f"Investigation failed ({result.get('error', 'unknown error')}).")
         else:
@@ -242,7 +250,7 @@ def show_investigation():
                     for identifier in evidence:
                         st.text(identifier)
 
-    delta = "".join(event["text"] for event in progress if event["kind"] == "model_delta")
+    delta = "".join(event["text"] for event in progress)
     if delta or result:
         with st.expander("Technical details"):
             if delta:

@@ -57,3 +57,39 @@ def test_dashboard_charts_use_recorded_measurements(tmp_path, monkeypatch):
     assert app.metric[0].value == "56.0 records"
     assert len(app.get("vega_lite_chart")) == 3
     assert len(app.get("graphviz_chart")) == 1
+
+
+def test_tool_activity_stays_visible_during_long_output(tmp_path, monkeypatch):
+    import asyncio
+    from threading import Event
+
+    from streamops import inference
+
+    streamed = Event()
+    finish = Event()
+
+    async def investigate(db, service, question, publish, snapshot):
+        publish({"kind": "investigation_started"})
+        publish({"kind": "tool_result", "tool": "get_service_health",
+                 "latency_ms": 7, "result_bytes": 120})
+        for _ in range(60):
+            publish({"kind": "model_delta", "text": "x"})
+        streamed.set()
+        await asyncio.to_thread(finish.wait, 5)
+        return inference.fixture(snapshot)
+
+    monkeypatch.setattr(inference, "investigate_service", investigate)
+    monkeypatch.setenv("STREAMOPS_DB", str(tmp_path / "live-dashboard.sqlite"))
+    monkeypatch.setenv("STREAMOPS_LIVE", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "unit-test-placeholder")
+    monkeypatch.chdir(tmp_path)
+    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py").run(timeout=15)
+    app.radio[0].set_value("live AI")
+    next(button for button in app.button if button.label == "Investigate").click().run(timeout=15)
+    try:
+        assert streamed.wait(4)
+        app.run(timeout=15)
+        assert not app.exception
+        assert app.dataframe[0].value["Evidence request"].tolist() == ["get_service_health"]
+    finally:
+        finish.set()
