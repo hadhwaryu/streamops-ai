@@ -10,6 +10,12 @@ From the project directory, run `make bootstrap`, then `make start` and open the
 | 4 | **Restore speed**, then wait for recovery | Show the measured backlog shrinking. Compare the degraded evidence with a new investigation. Historical evidence describes the old incident. |
 | 5 | `make eval` after recovery, with the simulation running | Explain what each comparison measures. Label fixture-based or unrun cases. Show observed input and output tokens, duration, and estimates where available. |
 
+## Run without the dashboard
+
+- `make demo` prints a labeled replay snapshot and runs without a broker or API key.
+- With Kafka running, `STREAMOPS_TEST_KAFKA=1 .venv/bin/python -m pytest -qs tests/test_simulation.py` runs the measured slowdown and recovery from the terminal.
+- After the dashboard simulation recovers, keep it sampling. Run `make eval-live` with the live environment enabled once the degraded snapshot is more than 15 seconds old. The dashboard reads the results from `.streamops/evaluation.json`.
+
 Use this question for the live walk-through:
 
 > Why is the order-processing consumer falling behind, and what should engineers investigate next?
