@@ -33,6 +33,8 @@ Press **Ctrl-C** in the dashboard terminal, then run `make stop` to shut down th
 
 ## Architecture
 
+The dashboard combines measured Kafka state with the investigation report. The context processor and its read-only MCP interface give the investigation a view of the same incident state.
+
 ```mermaid
 flowchart LR
     A["Order producer and consumer"] <--> B["Kafka"]
@@ -44,6 +46,13 @@ flowchart LR
     F -.-> G
     D --> H["Streamlit dashboard"]
     G --> H
+
+    classDef input fill:#dbeafe,stroke:#2563eb,color:#172554
+    class A,B input
+    classDef process fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    class C,D,E,F,G process
+    classDef result fill:#f3e8ff,stroke:#7e22ce,color:#3b0764
+    class H result
 ```
 
 - **Measure.** Calculate lag from partition end offsets and committed offsets. Deployments and application logs are clearly labeled synthetic evidence.
@@ -61,6 +70,8 @@ This run used the official `apache/kafka:4.4.0` Compose image on Colima.
 | Healthy | 2 records | 18.80 records/s | 19.79 records/s |
 | Slowed | 56 records | 18.86 records/s | 5.96 records/s |
 | Recovered | 1 record | 18.74 records/s | 19.72 records/s |
+
+![Measured consumer lag by phase: healthy 2 records, slowed 56 records, recovered 1 record](docs/assets/measured-lag.svg)
 
 **21 tests passed** against the containerized broker, including the real Kafka slowdown and recovery. The first live OpenAI attempt reached the Responses API and was blocked by insufficient credits. [Build and validation log](BUILD.md)
 
