@@ -100,6 +100,13 @@ The server targets the loopback broker at `127.0.0.1:19092`, disables upstream t
 
 </details>
 
+## Security and operating boundaries
+
+- Kafka and the dashboard bind to loopback. Use the demo with its isolated broker and synthetic data.
+- MCP exposes bounded, read-only operational evidence. Remediation stays with the operator.
+- Live mode sends synthetic evidence to OpenAI only when explicitly enabled. Keep API credentials in your local environment.
+- The release checks scan Git history for secrets, audit the pinned runtime dependencies across platforms, and test the offline and Kafka-backed paths.
+
 ## Evaluation
 
 | Comparison | What it tests |
