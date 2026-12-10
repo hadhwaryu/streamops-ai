@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 350" role="img" aria-labelledby="title desc">
+  <title id="title">StreamOps AI</title>
+  <desc id="desc">Real-time context for incident investigation. An illustrative lag trace rises during slowdown and falls during recovery.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#101f2d"/>
+      <stop offset="1" stop-color="#101520"/>
+    </linearGradient>
+    <linearGradient id="trace" x2="1" y2="0">
+      <stop stop-color="#69e0c0"/>
+      <stop offset=".62" stop-color="#ffd189"/>
+      <stop offset="1" stop-color="#7fe3cb"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#9ccdd1" stroke-opacity=".09"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="1198" height="348" rx="25" fill="url(#background)" stroke="#294550" stroke-width="2"/>
+  <rect x="636" y="37" width="512" height="275" rx="17" fill="#111e29" stroke="#284553"/>
+  <path d="M665 96H1120V258H665Z" fill="url(#grid)"/>
+  <path d="M665 258H1120" stroke="#36525b"/>
+  <path d="M665 246H726L749 243H778L809 219L835 193L863 174L895 128L923 105L951 144L981 206L1008 230L1031 246H1120"
+        fill="none" stroke="url(#trace)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="923" cy="105" r="6" fill="#ffd189"/>
+  <circle cx="1031" cy="246" r="6" fill="#7fe3cb"/>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" letter-spacing="1.6">
+    <text x="66" y="87" fill="#7fe3cb">KAFKA / MCP / OPENAI</text>
+    <text x="665" y="73" fill="#c5d8dc">ILLUSTRATIVE CONSUMER LAG</text>
+    <text x="665" y="286" fill="#9bb6bb">HEALTHY</text>
+    <text x="859" y="286" fill="#f5cc90">SLOWDOWN</text>
+    <text x="1032" y="286" fill="#9ddccf">RECOVERY</text>
+  </g>
+  <g font-family="system-ui, -apple-system, sans-serif" fill="#edf7f6">
+    <text x="62" y="168" font-size="67" font-weight="750" letter-spacing="-2">StreamOps AI</text>
+    <text x="66" y="219" font-size="24">Real-time context for</text>
+    <text x="66" y="251" font-size="24">incident investigation</text>
+  </g>
+</svg>
