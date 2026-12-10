@@ -31,6 +31,12 @@ Open [the local dashboard](http://127.0.0.1:8517) and follow the incident.
 
 Press **Ctrl-C** in the dashboard terminal, then run `make stop` to shut down the broker. The [five-minute demo guide](docs/demo.md) walks through a complete run.
 
+## Dashboard walkthrough
+
+- **Incident** shows measured consumer lag and producer/consumer throughput. Watch the investigation move from queued to report ready and inspect evidence, hypotheses, and recommended checks.
+- **Evaluation** compares the context sizes, token usage, latency, and estimates recorded by the evaluation commands.
+- **How it works** traces the evidence from Kafka offsets through SQLite and read-only MCP to the report.
+
 ## Architecture
 
 The dashboard combines measured Kafka state with the investigation report. The context processor and its read-only MCP interface give the investigation a view of the same incident state.
