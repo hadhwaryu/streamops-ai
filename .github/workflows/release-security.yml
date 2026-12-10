@@ -65,7 +65,9 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
-      - name: Export locked runtime dependencies and audit
+      - name: Audit locked runtime dependencies across platforms
         run: |
-          uv export --locked --no-dev --no-emit-project --no-hashes -o /tmp/release-requirements.txt
-          uvx pip-audit --no-deps -r /tmp/release-requirements.txt
+          uv export --locked --no-dev --no-emit-project --no-hashes --no-annotate --quiet -o /tmp/release-requirements.txt
+          # Audit every locked pin, including dependencies inactive on this runner.
+          sed -E 's/[[:space:]]*;.*$//' /tmp/release-requirements.txt > /tmp/release-audit-requirements.txt
+          uvx pip-audit --no-deps --disable-pip -r /tmp/release-audit-requirements.txt
