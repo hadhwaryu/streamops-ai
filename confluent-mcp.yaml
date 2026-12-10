@@ -1,0 +1,7 @@
+server:
+  do_not_track: true
+connections:
+  local:
+    type: direct
+    kafka:
+      bootstrap_servers: "127.0.0.1:19092"

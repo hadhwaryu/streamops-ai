@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.sqlite*
+
+/.quarto/
+**/*.quarto_ipynb
+.streamops/
+.pytest_cache/
+.quarto/
+.env.*
+!.env.example
+*.pem
+*.key

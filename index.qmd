@@ -1,0 +1,199 @@
+---
+title: "StreamOps AI"
+subtitle: "Real-Time Context Engineering for AI Agents"
+format:
+  html: default
+  typst:
+    papersize: us-letter
+    margin:
+      x: 0.8in
+      y: 0.75in
+    fontsize: 11pt
+    number-sections: true
+---
+
+## Executive summary
+
+An e-commerce team sees its order-processing consumer fall behind even though the incoming event rate stays nearly constant. The engineer needs a current view of the backlog, its trend, and relevant deployment and error evidence. The investigation should also change when the consumer catches up. StreamOps uses a deterministic data path to maintain that context and an AI path to interpret it.
+
+**Design.** Kafka carries fictional orders. The application observes actual broker offsets and consumer progress, combines those measurements with synthetic application events, and publishes a timestamped SQLite view. A local MCP server exposes a bounded subset of the view to an OpenAI-powered investigation. An incident transition can trigger inference without forwarding the full event stream to a model.
+
+**Scope.** This is a laptop reference application with one service and a single Kafka broker. It illustrates context freshness, provenance, state transitions, and tool-based diagnosis. It uses synthetic business data and separates illustrative logs and deployments from measurements derived from the broker.
+
+## System at a glance
+
+```{mermaid}
+%%| fig-width: 6.8
+%%| fig-cap: "Kafka is the event stream. SQLite is the queryable context. The agent receives selected evidence through MCP."
+flowchart LR
+    K[Kafka orders] --> P[Python processor]
+    P --> S[(SQLite)]
+    S --> M[Context MCP]
+    M --> A[Agent and dashboard]
+    K -.-> C[Optional Confluent MCP]
+    C -.-> A
+    P --> T[Incident trigger]
+    T --> A
+```
+
+The producer, consumer, and context processor collect observations continuously. Investigations run on demand or after an incident transition. Both paths can refer to the same evidence IDs, which makes it easier to audit a model claim against the operational timeline.
+
+{{< pagebreak >}}
+
+## Kafka incident demonstration
+
+Synthetic orders use a fixed, modest rate. Under normal processing, the consumer keeps pace. A control slows the consumer itself while the producer keeps publishing. The subsequent growth in the committed-offset gap comes from Kafka. Restoring normal processing lets the consumer work through the backlog.
+
+For each partition, **lag = max(0, end offset − committed next offset)**. Sum the partition results only when all the required measurements are available. A committed offset describes the next record to process, so a consumer that has processed and committed through offset 42 reports 43. If the end offset is 50, seven records remain. Missing or unavailable offsets are reported explicitly. Throughput counts records per elapsed second and should name the observation boundary used.
+
+| Evidence | Source | Interpretation |
+|---|---|---|
+| End and committed offsets | Local Kafka | Measurement used to calculate backlog |
+| Throughput | Offset change or acknowledged processing over elapsed time | Measurement from the prototype |
+| Deployment and application logs | Scenario generator | Fictional supporting evidence |
+| Incident state | Deterministic rules over metric windows | Derived operational status |
+| Diagnostic hypothesis | Model or labeled fixture | Interpretation requiring validation |
+
+In one local Kafka 4.4.0 run on December 2 Mountain Time, measured lag moved from **1 → 54 → 0 records**. Producer throughput stayed between 17.89 and 18.89 records/s. Consumer throughput moved from 19.86 to 3.97 and then to 19.89 records/s. This used a temporary JVM-based KRaft broker because Docker was unavailable. A second run measured 1 → 55 → 1. A subsequent Docker Compose run on Colima measured 2 → 56 → 1 records and passed all 21 tests, including the real Kafka integration.
+
+A slowdown that follows a deployment is consistent with a regression. Engineers still need to compare processing latency, dependency errors, and deployment timing before assigning cause. A sustained reduction in backlog is stronger evidence of recovery than a single low sample.
+
+```{mermaid}
+%%| fig-height: 2.55
+%%| fig-cap: "Separate the operational condition from investigation progress."
+stateDiagram-v2
+    [*] --> Healthy
+    Healthy --> Degraded: sustained breach
+    Degraded --> Investigating: start
+    Investigating --> Degraded: report done
+    Investigating --> Recovered: lag recovers
+    Degraded --> Recovered: lag recovers
+    Recovered --> Degraded: new breach
+```
+
+{{< pagebreak >}}
+
+## Materializing operational context
+
+A materialized view maintains enough state to answer an operational question without replaying the whole event log at request time. In StreamOps it joins measured lag and throughput with the relevant synthetic timeline, preserves evidence IDs, and keeps the latest accepted observations for the service.
+
+```{mermaid}
+%%| fig-width: 6.8
+%%| fig-cap: "Deterministic operations prepare the context before any model call."
+flowchart LR
+    E[Validate and deduplicate] --> W[Update and correlate window]
+    W --> S[(Write context)]
+    S -->|On incident transition| Q[Queue investigation]
+```
+
+Each context query should make three times distinguishable. The event timestamp says when an observation was made. The processing timestamp says when the context system accepted it. The snapshot timestamp says when the view was generated. Freshness uses the age of its evidence and can become stale even when the query itself just succeeded. Missing measurements have independent meaning and should remain missing.
+
+An event ID supports deduplication when a message is delivered again. Event-time ordering guards against moving the latest sample backward. A bounded history preserves enough observations for trend checks and timeline correlation without offering an unbounded payload to the model. The reference settings mark context stale after 15 seconds and keep one hour of event history. Three successive fresh samples at or above 25 lagged records mark the service degraded. Three successive samples at or below five lagged records mark it recovered. A gap longer than 15 seconds breaks continuity. The automatic request cooldown is 30 seconds. Manual requests bypass cooldown and deduplicate against a pending investigation.
+
+**Ordering and failure trade-offs.** A local database transaction can record an incident and its investigation request together. Committing the Kafka offset afterward allows a replay on processing failure. Model inference leaves the local transaction boundary. If a worker crashes after model completion and before persisting the result, a restart can incur another call. Production deployment needs explicit job claiming, idempotency rules, partition ownership, and monitoring for delayed inputs.
+
+{{< pagebreak >}}
+
+## MCP and OpenAI
+
+The Python application is the **MCP host**. It starts or connects a client session for each configured server. The MCP client discovers names and argument schemas, filters the tool catalog, and issues bounded invocations. The context server answers from the local data model. An optional infrastructure server provides a separate view of the Kafka broker when the installed integration supports the required read-only operations.
+
+```{mermaid}
+%%| fig-width: 5.8
+%%| fig-cap: "The local application mediates discovery and invocation."
+sequenceDiagram
+    participant H as Agents SDK host
+    participant S as Context MCP server
+    participant D as SQLite
+    participant M as Responses API
+    H->>S: List tools over local transport
+    S-->>H: Names and schemas
+    H->>M: Question and allowed tool schemas
+    M-->>H: Tool call with arguments
+    H->>S: Invoke allowlisted tool
+    S->>D: Run bounded read
+    D-->>S: Rows and timestamps
+    S-->>H: Evidence payload
+    H->>M: Tool result
+    M-->>H: Structured report
+```
+
+Function calling is the model's mechanism for asking the application to run a function. MCP provides a shared protocol by which the application discovers and invokes a server's tools. The Responses API handles model requests and response events. The Agents SDK manages the tool loop, streaming events, and typed final output. The local host connects the two interfaces. [OpenAI Agents SDK MCP guide](https://openai.github.io/openai-agents-python/mcp/)
+
+The operational MCP catalog has five read-only tools: service health, metric window, errors, deployments, and incident timeline. The local Python application launches the custom server through stdio. Confluent MCP 1.6.1 was tested with isolated Node.js 22.23.4. All four allowlisted tools succeeded against local Kafka, including topic listing, group listing, group description, and group lag. An unregistered mutation tool call was rejected. The report schema separates observed facts, hypotheses, missing information, and suggested checks. Evidence IDs let readers inspect the inputs. Progress streaming can surface actual tool execution records and supported model deltas. The final report should be read after schema validation. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [Agents SDK streaming](https://openai.github.io/openai-agents-python/streaming/)
+
+{{< pagebreak >}}
+
+## Inference, evaluation, and cost
+
+```{mermaid}
+%%| fig-width: 6.8
+%%| fig-cap: "Investigations consume a small evidence set and record a typed result."
+flowchart LR
+    Q[Manual request or incident] --> G{Mode and budget}
+    G -->|Live| A[Agent tool loop]
+    G -->|Offline| F[Labeled fixture]
+    A --> R[Validate and display report]
+    F --> R
+```
+
+| Pair | Hold constant | Inspect |
+|---|---|---|
+| Stale versus fresh | Question and model | Snapshot age, current condition, recovery evidence |
+| Raw versus curated | Observation window and model | Input and output tokens, latency, supported facts |
+| Generic versus tool-enabled | Question and model | Grounding, missing information, diagnostic relevance |
+
+For the first pair, retain evidence from the degraded phase and run the comparison after recovery. Age the saved snapshot as of evaluation time. For the second pair, preserve important evidence IDs in the curated input and compare them against the fixed raw window. For the third, treat a generic answer that asks for missing measurements as a reasonable response to the evidence it received.
+
+Record the mode, model, timestamps, sample size, context age, usage, latency, and evaluation method with each result. Evaluate factual assertions against the supplied evidence and review recommendations separately. One incident can reveal failures in freshness handling and grounding. A larger and more varied set is needed for comparative performance claims.
+
+**Offline results.** One Kafka-backed evaluation used 3,288 UTF-8 JSON bytes for raw context and 1,801 for curated context. The historical and recovered inputs used 1,813 and 2,128 bytes. The historical arm used a simulated later evaluation time. The generic-versus-tools comparison had no offline model results. These are payload sizes from one run. The model calls, token comparison, and independent quality review remain pending. The routine suite passed 19 tests with one Kafka opt-in test skipped there. The Kafka integration was exercised separately. No paid API calls were made for the local verification described here. The default `gpt-6.2-sol` estimate uses short-context Standard rates of \$2 input, \$0.10 cached input, and \$10 output per million tokens, checked December 2, 2026. Other configured models need their own rates. [GPT-6.2 Sol pricing](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+
+{{< pagebreak >}}
+
+## Security and production boundaries
+
+- **Permissions.** A local tool catalog is still a capability boundary. Apply a positive allowlist and validate identifiers and bounded windows before calling tools. The context reader should be opened read-only. The simulation project's Kafka mutation capabilities belong to the application process, outside the agent tool catalog.
+- **Untrusted evidence.** Application logs and retrieved messages can contain instructions. Mark tool results as evidence and restrict executable capabilities independently. A prompt-injection fixture is most valuable when it tries a real prohibited operation and the test verifies the operation is unavailable or rejected.
+- **Data handling.** Keep credentials in the environment and filter output for secrets. Use synthetic payloads. Leave external tracing disabled by default and define what would leave the host before enabling it.
+- **Operational scale.** A laptop uses one service and broker. A shared system needs authenticated service boundaries, authorization scoped by tenant and topic, replica-aware lag collection, processor state recovery, durable request budgets, and operational retention policies.
+
+### Architectural comparisons
+
+| Approach | Role in a larger architecture |
+|---|---|
+| Apache Flink | Event-time windows, watermarks, state checkpoints, and partitioned processing for higher-volume context |
+| Kafka Streams | Kafka-native processing with partitioned materialized state and changelogs |
+| Managed streaming intelligence | Shifts cluster, connector, and processor operations to a provider |
+| Confluent Real-Time Context Engine | Managed product reference for context pipelines and serving. StreamOps implements an independent local lab. |
+| Traditional document RAG | Retrieves relevant indexed text. Operational state additionally needs freshness, observation windows, and explicit state transitions. |
+| Conventional monitoring | Produces measurements and alerts. A read-only investigation layer gathers supporting evidence and explains diagnostic uncertainty. |
+
+### Illustrative business case
+
+Assume 30 relevant incidents per month, 12 engineer minutes saved gathering evidence per incident, and $100 per engineer hour. That is six engineer hours or $600 per month of illustrative capacity. If engineering and inference costs were $150 per month, the illustrative balance would be $450. Validate the baseline, time savings, run cost, and response accuracy with a customer before using these assumptions. StreamOps does not measure customer savings or MTTR.
+
+{{< pagebreak >}}
+
+## Learning and next steps
+
+1. Follow an order from producer delivery through consumer commit. Add a second partition and check the aggregate against each partition's offsets.
+2. Follow a timestamped measurement into the current service view. Change the freshness threshold and observe when the same stored context ages.
+3. Follow a breach into one queued investigation and a later recovery. Add one noisy measurement and verify the incident remains stable.
+4. Discover the MCP tools and inspect a bounded result. Reduce its default result size and compare what evidence is still available.
+5. Run a report and connect each material claim to an evidence ID. Apply the same check after recovery.
+6. Run the three evaluation pairs and inspect the input sizes. Add an independent expected observation and compare the revised scoring.
+7. Read the accompanying demo guide for the commands and recovery walkthrough.
+
+## Official references
+
+Documentation checked on December 2, 2026. Consult upstream licensing before redistribution.
+
+- [Apache Kafka quickstart](https://kafka.apache.org/quickstart/) and [Apache Kafka source and license](https://github.com/apache/kafka), Apache 2.0.
+- [Confluent Kafka Python client](https://github.com/confluentinc/confluent-kafka-python), Apache 2.0.
+- [Confluent MCP Server](https://github.com/confluentinc/mcp-confluent), MIT.
+- [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), MIT.
+- [OpenAI Agents SDK](https://github.com/openai/openai-agents-python), MIT.
+- [OpenAI Responses streaming guide](https://developers.openai.com/api/docs/guides/streaming-responses).
+- [Confluent Real-Time Context Engine overview](https://docs.confluent.io/cloud/current/ai/real-time-context-engine/overview.html).
+- [Flink stateful stream processing](https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/stateful-stream-processing/) and [Kafka Streams architecture](https://kafka.apache.org/documentation/streams/architecture).

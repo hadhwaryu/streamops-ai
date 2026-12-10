@@ -1,0 +1,18 @@
+[project]
+name = "streamops-ai"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "confluent-kafka==2.16.2",
+    "mcp==1.30.0",
+    "openai-agents==0.26.2",
+    "openai==3.63.0",
+    "pydantic==2.14.4",
+    "streamlit==1.68.0",
+    "pandas==3.1.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
