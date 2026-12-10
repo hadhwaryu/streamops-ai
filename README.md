@@ -73,7 +73,7 @@ This run used the official `apache/kafka:4.4.0` Compose image on Colima.
 
 ![Measured consumer lag by phase: healthy 2 records, slowed 56 records, recovered 1 record](docs/assets/measured-lag.svg)
 
-**21 tests passed** against the containerized broker, including the real Kafka slowdown and recovery. The first live OpenAI attempt reached the Responses API and was blocked by insufficient credits. [Build and validation log](BUILD.md)
+**21 tests passed** against the containerized broker, including the real Kafka slowdown and recovery. A subsequent live run returned a structured report after four read-only MCP calls. In one evaluation, curated context used 43.5% fewer input tokens than raw context. [Build and validation log](BUILD.md)
 
 ## Investigation modes
 
@@ -83,7 +83,7 @@ This run used the official `apache/kafka:4.4.0` Compose image on Colima.
 | **Live AI** · opt-in | Real Kafka and local MCP evidence | Streamed OpenAI investigation with structured output and token usage |
 | **Replay** · `make demo` | Labeled synthetic context in a separate SQLite file | CLI context preview |
 
-For live mode, set `OPENAI_API_KEY` in your shell without sharing or committing it, export `STREAMOPS_LIVE=1`, restart the dashboard, and select **live AI**. Set `OPENAI_MODEL` to override the default `gpt-6.2-sol`. The dashboard limits each process to eight live investigations and caps each run at five agent turns and 60 seconds. Developer tracing and Responses storage are disabled. Live mode sends synthetic prompts and evidence to OpenAI.
+For live mode, set `OPENAI_API_KEY` in your shell without sharing or committing it, export `STREAMOPS_LIVE=1`, restart the dashboard, and select **live AI**. Set `OPENAI_MODEL` to override the default `gpt-6.2-sol`. The dashboard limits each process to eight live investigations and caps each run at seven agent turns and 60 seconds. Developer tracing and Responses storage are disabled. Live mode sends synthetic prompts and evidence to OpenAI.
 
 <details>
 <summary>Optional Confluent MCP setup</summary>
