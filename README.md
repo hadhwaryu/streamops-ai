@@ -33,9 +33,9 @@ Press **Ctrl-C** in the dashboard terminal, then run `make stop` to shut down th
 
 ## Play the architecture walkthrough
 
-[![Animated StreamOps diagram. Kafka lag rises from 1 to 104 records, an investigation reads current evidence through MCP, and lag returns to 0.](docs/assets/streamops-runtime.gif)](https://hadhwaryu.github.io/streamops-ai/)
+[![Full Archify runtime diagram. Healthy at 1 record of Kafka lag, slowed at 104 with a queued investigation and read-only MCP calls, then recovered at 0.](docs/assets/streamops-runtime.gif)](https://hadhwaryu.github.io/streamops-ai/)
 
-[Open the interactive Archify walkthrough](https://hadhwaryu.github.io/streamops-ai/) and select **Story** to play the incident. Click a component to see its role and source links at commit `8523130`. The preview uses recorded Kafka phase measurements from the [build log](BUILD.md).
+[Open the interactive Archify walkthrough](https://hadhwaryu.github.io/streamops-ai/) and select **Story** to play the incident. Click a component to see its role and source links at commit `8523130`. The animation highlights the active path across the full runtime graph from healthy to slowed to recovered. Kafka lag values come from the recorded run in the [build log](BUILD.md).
 
 ## Dashboard walkthrough
 
