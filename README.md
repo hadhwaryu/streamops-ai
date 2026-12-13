@@ -31,6 +31,12 @@ Open [the local dashboard](http://127.0.0.1:8517) and follow the incident.
 
 Press **Ctrl-C** in the dashboard terminal, then run `make stop` to shut down the broker. The [five-minute demo guide](docs/demo.md) walks through a complete run.
 
+## Play the architecture walkthrough
+
+[![Animated StreamOps diagram. Kafka lag rises from 1 to 104 records, an investigation reads current evidence through MCP, and lag returns to 0.](docs/assets/streamops-runtime.gif)](https://hadhwaryu.github.io/streamops-ai/)
+
+[Open the interactive Archify walkthrough](https://hadhwaryu.github.io/streamops-ai/) and select **Story** to play the incident. Click a component to see its role and source links at commit `8523130`. The preview uses recorded Kafka phase measurements from the [build log](BUILD.md).
+
 ## Dashboard walkthrough
 
 - **Incident** shows measured consumer lag and producer/consumer throughput. Watch the investigation move from queued to report ready and inspect evidence, hypotheses, and recommended checks.
