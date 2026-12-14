@@ -4,7 +4,7 @@
 
 **Investigate a Kafka slowdown using the operational evidence available right now.**
 
-[Quickstart](#quickstart) · [Architecture](#architecture) · [Measured results](#measured-results) · [Evaluation](#evaluation) · [Demo guide](docs/demo.md)
+[Quickstart](#quickstart) · [Dashboard walkthrough](#dashboard-walkthrough) · [Architecture](#architecture) · [Measured results](#measured-results) · [Evaluation](#evaluation) · [Demo guide](docs/demo.md)
 
 StreamOps is an independent engineering reference for **real-time context engineering**. Slow a fictional order processor while the producer keeps sending orders. Watch measured Kafka lag rise, see the deterministic detector open an investigation, then restore consumer speed and watch the evidence change as the group catches up.
 
