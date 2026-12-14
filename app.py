@@ -165,7 +165,7 @@ def show_incident(context):
             st.line_chart(rates, x="Time (UTC)", y=["Produced", "Consumed"], y_label="Records/s",
                           color=["#2563eb", "#0e8f76"], height=240)
     else:
-        st.info("Start the simulation, then inject a slowdown to see the backlog and throughput diverge.")
+        st.info("The lag chart appears after samples arrive. Start the simulation to collect samples.")
     with st.expander("Evidence and raw context"):
         deployment = context.get("latest_deployment")
         if deployment is not None:
