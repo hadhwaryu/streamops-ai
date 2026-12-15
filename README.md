@@ -2,15 +2,15 @@
 
 ![StreamOps AI banner showing an illustrative Kafka lag trace from healthy through slowdown and recovery](docs/assets/streamops-banner.svg)
 
-**Investigate a Kafka slowdown using the operational evidence available right now.**
+**Slow a Kafka consumer, watch the backlog grow, then restore its speed and verify recovery.**
 
 [Quickstart](#quickstart) · [Dashboard walkthrough](#dashboard-walkthrough) · [Architecture](#architecture) · [Measured results](#measured-results) · [Evaluation](#evaluation) · [Demo guide](docs/demo.md)
 
-StreamOps is an independent engineering reference for **real-time context engineering**. Slow a fictional order processor while the producer keeps sending orders. Watch measured Kafka lag rise, see the deterministic detector open an investigation, then restore consumer speed and watch the evidence change as the group catches up.
+StreamOps runs a fictional order processor against a real Kafka broker. The producer keeps sending orders while the consumer falls behind. A detector opens an investigation when lag stays high. The default offline report uses a fixture, so you can inspect the incident without a model call.
 
 ## Quickstart
 
-**Requires** Python 3.12, [uv](https://docs.astral.sh/uv/), and Docker with Compose. The default offline AI mode runs with real Kafka and needs no API key.
+**Requires** Python 3.12, Make, [uv](https://docs.astral.sh/uv/), and Docker with Compose. No API key is needed for the default run.
 
 ```sh
 git clone https://github.com/hadhwaryu/streamops-ai.git
@@ -19,21 +19,24 @@ make bootstrap
 make start
 ```
 
-Open [the local dashboard](http://127.0.0.1:8517) and follow the incident.
+Open [the local dashboard](http://127.0.0.1:8517) on **Incident**. The **Consumer backlog** chart appears after the first samples arrive. If **Consumer lag** reads **Unknown**, wait for a valid measurement before judging the backlog.
 
-| Control | What to watch |
-| --- | --- |
-| **Start simulation** | Wait for healthy context and a low consumer backlog. |
-| **Inject slowdown** | Producer throughput holds while committed offsets fall behind and the detector queues an investigation. |
-| **Restore speed** | The consumer catches up and the service moves to recovered. |
-| **Investigate** | Request a fresh report at any point in the scenario. |
-| **Reset demonstration** | Stop the simulation and clear its local context. |
+1. Select **Start simulation**. Wait for **Healthy** and check that the producer and consumer rates are close.
+2. Select **Inject slowdown**. Watch **Consumer lag** climb as the consumer rate falls. Wait for the investigation before restoring speed. By default, three consecutive fresh samples at or above 25 records trigger an incident.
+3. Select **Restore speed**. Watch the backlog drain. Three consecutive fresh samples at or below 5 records mark recovery with the default settings.
+
+Select **Investigate** for a fresh report. To repeat the run, wait for any investigation to finish, then select **Reset demonstration** to stop the simulation and clear its local context.
 
 Press **Ctrl-C** in the dashboard terminal, then run `make stop` to shut down the broker. The [five-minute demo guide](docs/demo.md) walks through a complete run.
 
 ## Play the architecture walkthrough
 
+<details open>
+<summary>Follow the recorded slowdown from 1 to 104 records of lag and back to zero</summary>
+
 [![Full Archify runtime diagram. Healthy at 1 record of Kafka lag, slowed at 104 with a queued investigation and read-only MCP calls, then recovered at 0.](docs/assets/streamops-runtime.gif)](https://hadhwaryu.github.io/streamops-ai/)
+
+</details>
 
 [Open the interactive Archify walkthrough](https://hadhwaryu.github.io/streamops-ai/) and select **Story** to play the incident. Click a component to see its role and source links at commit `8523130`. The animation highlights the active path across the full runtime graph from healthy to slowed to recovered. Kafka lag values come from the recorded run in the [build log](BUILD.md).
 
@@ -47,8 +50,11 @@ Press **Ctrl-C** in the dashboard terminal, then run `make stop` to shut down th
 
 The dashboard combines measured Kafka state with the investigation report. The context processor and its read-only MCP interface give the investigation a view of the same incident state.
 
+<details open>
+<summary>How Kafka measurements reach the dashboard and the optional live agent</summary>
+
 ```mermaid
-flowchart LR
+flowchart TD
     A["Order producer and consumer"] <--> B["Kafka"]
     B --> C["Python context processor"]
     C --> D[("SQLite materialized context")]
@@ -67,6 +73,8 @@ flowchart LR
     class H result
 ```
 
+</details>
+
 - **Measure.** Calculate lag from partition end offsets and committed offsets. Deployments and application logs are clearly labeled synthetic evidence.
 - **Materialize.** Maintain fresh service state and a bounded timeline in SQLite. Sustained lag opens an incident, and recovery uses a lower threshold. Missing or stale measurements produce unknown health.
 - **Investigate.** Use bounded, read-only MCP tool calls to retrieve evidence and generate a structured report. Deployment timing supplies a lead for investigation. Causal confirmation requires further evidence.
@@ -83,7 +91,12 @@ This run used the official `apache/kafka:4.4.0` Compose image on Colima.
 | Slowed | 56 records | 18.86 records/s | 5.96 records/s |
 | Recovered | 1 record | 18.74 records/s | 19.72 records/s |
 
+<details open>
+<summary>Compare the backlog before, during and after the slowdown</summary>
+
 ![Measured consumer lag by phase: healthy 2 records, slowed 56 records, recovered 1 record](docs/assets/measured-lag.svg)
+
+</details>
 
 **21 tests passed** against the containerized broker, including the real Kafka slowdown and recovery. A subsequent live run returned a structured report after four read-only MCP calls. In one evaluation, curated context used 43.5% fewer input tokens than raw context. [Build and validation log](BUILD.md)
 
